@@ -1,0 +1,53 @@
+---
+title: "Verspätungskaskaden im Bahnnetz"
+lang: de
+format:
+  html:
+    code-fold: true
+    toc: true
+execute:
+  warning: false
+jupyter: python3
+---
+
+## Forschungsfrage
+
+Wie breiten sich Verspätungen im deutschen Bahnnetz aus, und welche Bahnhöfe
+wirken als Verstärker oder als Puffer?
+
+```{python}
+from pathlib import Path
+import networkx as nx
+import pandas as pd
+import plotly.express as px
+from IPython.display import Markdown
+
+edges = pd.read_csv("results/edges.csv")
+stations = pd.read_csv("results/stations.csv")
+month = Path("results/month.txt").read_text(encoding="utf-8")
+G = nx.from_pandas_edgelist(edges, "source", "target", create_using=nx.DiGraph)
+stations["betweenness"] = stations["station"].map(nx.betweenness_centrality(G))
+Markdown(f"Datenmonat: {month}, nur ICE und IC. Netz: {G.number_of_nodes()} "
+         f"Bahnhöfe, {G.number_of_edges()} gerichtete Verbindungen.")
+```
+
+## Zentralität und Verspätungszuwachs
+
+Positive Werte: Die Verspätung wächst im Schnitt auf dem Weg zum nächsten Halt.
+
+```{python}
+px.scatter(stations[stations["departures"] >= 30], x="betweenness",
+           y="mean_gain_after", size="departures", hover_name="station",
+           labels={"betweenness": "Betweenness-Zentralität",
+                   "mean_gain_after": "Mittlerer Zuwachs (Minuten)"})
+```
+
+## Grenzen
+
+Dies ist eine erste beschreibende Auswertung. Sie belegt keine Ursachen.
+Halte mit ausgefallener Ankunft oder Abfahrt sind nicht berücksichtigt.
+Die Verspätung je Halt stammt aus der Spalte `delay_in_min`, deren genaue
+Berechnung der Datensatz nicht dokumentiert.
+
+Daten: Deutsche Bahn, CC BY 4.0, aufbereitet von
+[piebro/deutsche-bahn-data](https://github.com/piebro/deutsche-bahn-data).
