@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from knock_on import analyse
+
 COLUMNS = ["id", "station_name", "train_type", "train_line_station_num",
            "delay_in_min", "arrival_is_canceled", "departure_is_canceled",
            "arrival_planned_time", "arrival_change_time",
@@ -112,5 +114,8 @@ if __name__ == "__main__":
     Path("results/summary.json").write_text(json.dumps(summary), encoding="utf-8")
     Path("results/month.txt").write_text(month, encoding="utf-8")
     print("SUMMARY", json.dumps(summary))
+    knock = analyse(st)
+    Path("results/knock_on.json").write_text(json.dumps(knock), encoding="utf-8")
+    print("ZUGFOLGE", json.dumps(knock))
     dep_known = st["dep"].notna()
     print(f"{len(stations)} Bahnhöfe, {len(edges)} Verbindungen gespeichert.")
