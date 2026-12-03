@@ -223,14 +223,19 @@ Ein Unterschied dort deutet auf gemeinsame Ursachen wie Baustellen oder Wetter h
 
 ```{python}
 knock = json.loads(Path("results/knock_on.json").read_text(encoding="utf-8"))
-rows = ["| Anderer Zug | Zugpaare | Mehr Zuwachs, wenn dieser unpünktlich ist (Min.) | 95-%-Intervall |",
-        "|:--|--:|--:|--:|"]
-for key, name in [("predecessor", "Vorgänger"), ("successor", "Nachfolger (Gegenprobe)")]:
-    k = knock[key]
-    rows.append(f"| {name} | {k['pairs']} | {num(k['difference'])} | "
-                f"{num(k['low'])} bis {num(k['high'])} |")
+rows = ["| Züge | Gemessen | Anderer Zug | Zugpaare | Unterschied (Min.) | 95-%-Intervall |",
+        "|:--|:--|:--|--:|--:|--:|"]
+for scope, scope_name in [("long_distance", "nur ICE, IC"),
+                          ("with_regional", "mit IRE, RE, RB")]:
+    for outcome, outcome_name in [("travel", "Fahrt"), ("wait", "Warten vor Abfahrt")]:
+        for key, name in [("predecessor", "Vorgänger"), ("successor", "Nachfolger")]:
+            k = knock[scope][outcome][key]
+            rows.append(f"| {scope_name} | {outcome_name} | {name} | {k['pairs']} | "
+                        f"{num(k['difference'])} | {num(k['low'])} bis {num(k['high'])} |")
 Markdown("\n".join(rows))
 ```
+
+"Unterschied" ist der zusätzliche Verspätungszuwachs, wenn der andere Zug unpünktlich ist.
 
 **Ergebnis für Oktober 2026:** Fährt der Vorgänger unpünktlich ab, gewinnt der folgende
 Zug rund 0,36 Minuten mehr Verspätung hinzu. Die Gegenprobe zeigt aber schon rund 0,26
