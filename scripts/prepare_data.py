@@ -8,9 +8,10 @@ from pathlib import Path
 
 import pandas as pd
 
+import coordinates
 from knock_on import analyse
 
-COLUMNS = ["id", "station_name", "train_type", "train_line_station_num",
+COLUMNS = ["id", "station_name", "eva", "train_type", "train_line_station_num",
            "delay_in_min", "arrival_is_canceled", "departure_is_canceled",
            "arrival_planned_time", "arrival_change_time",
            "departure_planned_time", "departure_change_time"]
@@ -113,6 +114,11 @@ if __name__ == "__main__":
     stations.to_csv("results/stations.csv", index=False)
     Path("results/summary.json").write_text(json.dumps(summary), encoding="utf-8")
     Path("results/month.txt").write_text(month, encoding="utf-8")
+    coords = coordinates.station_table(raw, coordinates.read(month))
+    coords.to_csv("results/coords.csv", index=False)
+    missing = coords.loc[coords["lat"].isna(), "station"].tolist()
+    print(f"KARTE {len(coords) - len(missing)} von {len(coords)} mit Koordinaten")
+    print("OHNE_KOORDINATEN", missing)
     print("SUMMARY", json.dumps(summary))
     # Zugfolge einmal nur Fernverkehr, einmal zusammen mit dem Regionalverkehr
     knock = {"long_distance": analyse(st),

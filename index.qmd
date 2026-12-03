@@ -72,6 +72,59 @@ Markdown(f"Datenmonat: {month}, nur ICE und IC. Netz: {G.number_of_nodes()} "
          f"Bahnhöfe, {G.number_of_edges()} gerichtete Verbindungen.")
 ```
 
+## Netzkarte
+
+Jeder Punkt ist ein Bahnhof, Farbe und Größe zeigen die Zahl der **Nachbarbahnhöfe**.
+Die Linien verbinden aufeinanderfolgende Halte von ICE und IC. Es sind Luftlinien,
+nicht der Gleisverlauf. Die zehn am stärksten vernetzten Bahnhöfe sind beschriftet.
+Zum Vergrößern mit der Maus zoomen; ein Klick in die Legende blendet Gruppen aus.
+
+```{python}
+import plotly.graph_objects as go
+
+coords = pd.read_csv("results/coords.csv").dropna().set_index("station")
+degree = pd.Series(dict(nx.Graph(G).degree()))
+shown = degree[degree.index.isin(coords.index)]
+
+lons, lats = [], []
+for a, b in nx.Graph(G).edges():
+    if a in coords.index and b in coords.index:
+        lons += [coords.at[a, "lon"], coords.at[b, "lon"], None]
+        lats += [coords.at[a, "lat"], coords.at[b, "lat"], None]
+
+karte = go.Figure(go.Scattergeo(lon=lons, lat=lats, mode="lines", hoverinfo="skip",
+                                line=dict(width=0.6, color="rgba(90,90,90,0.25)"),
+                                name="Verbindung"))
+top = shown.nlargest(10).index
+for name, low, high, color in [("1-2 Nachbarn", 0, 2, "#999999"),
+                               ("3-7 Nachbarn", 3, 7, "#0072B2"),
+                               ("Knoten (8 und mehr)", 8, 10000, "#D55E00")]:
+    group = shown[(shown >= low) & (shown <= high)]
+    karte.add_trace(go.Scattergeo(
+        lon=coords.loc[group.index, "lon"], lat=coords.loc[group.index, "lat"],
+        mode="markers", name=name,
+        marker=dict(size=4 + group ** 0.5 * 2.2, color=color,
+                    line=dict(width=0.5, color="white")),
+        text=[f"{s}: {n} Nachbarbahnhöfe" for s, n in group.items()],
+        hoverinfo="text"))
+karte.add_trace(go.Scattergeo(
+    lon=coords.loc[top, "lon"], lat=coords.loc[top, "lat"], mode="text",
+    text=[s.replace(" Hbf", "").replace(" Hauptbahnhof", "") for s in top],
+    textposition="top center", textfont=dict(size=11, color="#222222"),
+    hoverinfo="skip", showlegend=False))
+karte.update_geos(fitbounds="locations", resolution=50, projection_type="mercator",
+                  showcountries=True, countrycolor="#bbbbbb",
+                  showland=True, landcolor="#f7f7f7")
+karte.update_layout(height=750, margin=dict(l=0, r=0, t=30, b=0),
+                    legend=dict(orientation="h", y=1.04))
+karte
+```
+
+```{python}
+Markdown(f"Dargestellt sind {len(shown)} von {len(degree)} Bahnhöfen. Für die übrigen "
+         "liegen keine Koordinaten vor, ihre Verbindungen fehlen in der Karte.")
+```
+
 ## Kurzantwort (vorläufig, Stand Oktober 2026)
 
 1. **Verspätungen sind entlang einer Fahrt sehr beständig.** Ein unpünktlicher Zug ist
