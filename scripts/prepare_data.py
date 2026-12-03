@@ -17,13 +17,13 @@ COLUMNS = ["id", "station_name", "train_type", "train_line_station_num",
 LATE = 6  # ab 6 Minuten gilt ein Halt bei der DB als unpünktlich
 
 
-def load(month):
+def load(month, types=("ICE", "IC")):
     from huggingface_hub import hf_hub_download
     path = hf_hub_download(
         repo_id="piebro/deutsche-bahn-data", repo_type="dataset",
         filename=f"monthly_processed_data/data-{month}.parquet", local_dir="data")
     return pd.read_parquet(path, columns=COLUMNS,
-                           filters=[("train_type", "in", ["ICE", "IC"])])
+                           filters=[("train_type", "in", list(types))])
 
 
 def minutes(df, kind):
@@ -114,7 +114,9 @@ if __name__ == "__main__":
     Path("results/summary.json").write_text(json.dumps(summary), encoding="utf-8")
     Path("results/month.txt").write_text(month, encoding="utf-8")
     print("SUMMARY", json.dumps(summary))
-    knock = analyse(st)
+    # Zugfolge einmal nur Fernverkehr, einmal zusammen mit dem Regionalverkehr
+    knock = {"long_distance": analyse(st),
+             "with_regional": analyse(stops(load(month, ("ICE", "IC", "IRE", "RE", "RB"))))}
     Path("results/knock_on.json").write_text(json.dumps(knock), encoding="utf-8")
     print("ZUGFOLGE", json.dumps(knock))
     dep_known = st["dep"].notna()

@@ -89,8 +89,9 @@ Markdown(f"Datenmonat: {month}, nur ICE und IC. Netz: {G.number_of_nodes()} "
    zu rund 85 % Verstärker und nie Puffer. Bei 1 bis 2 Nachbarn sind es rund 46 %
    Verstärker und 28 % Puffer.
 
-6. **Zug-zu-Zug-Übertragung ist nicht klar nachgewiesen.** Der Zusammenhang mit dem
-   Vorgänger ist klein und ähnlich groß wie in der Gegenprobe mit dem Nachfolger.
+6. **Zug-zu-Zug-Übertragung ist nicht klar nachgewiesen.** Auch mit Regionalzügen und
+   Wartezeit vor der Abfahrt ist der Zusammenhang mit dem Vorgänger kaum größer als in
+   der Gegenprobe mit dem Nachfolger.
 
 **Noch zu prüfen:** Einige Extremwerte sind verdächtig, etwa Oberhausen-Sterkrade
 (+16 Min. Zuwachs) und Hamburg-Altona (36 Min. Aufenthaltszuwachs). Mögliche Gründe sind
@@ -214,8 +215,9 @@ Zuwachs zudem leichter als eindeutig eingestuft.
 ## Wirkt sich eine Verspätung auf andere Züge aus?
 
 Verglichen werden Züge auf demselben Abschnitt mit 2 bis 15 Minuten geplantem Abstand.
-Gemessen wird, wie viel Verspätung ein Zug **während der Fahrt** hinzugewinnt, je nachdem,
-ob der andere Zug dort unpünktlich abfuhr (ab 6 Minuten) oder nicht. Verglichen wird nur
+Gemessen wird, wie viel Verspätung ein Zug **während der Fahrt** und beim **Warten vor
+der Abfahrt** (Abfahrts- minus Ankunftsverspätung) hinzugewinnt, je nachdem, ob der andere
+Zug dort unpünktlich abfuhr (ab 6 Minuten) oder nicht. Verglichen wird nur
 bei gleichem Abschnitt, gleicher Tagesstunde und gleichem eigenen Verspätungsstatus.
 
 Als **Gegenprobe** dient der *nachfolgende* Zug. Er kann den früheren kaum aufhalten.
@@ -223,25 +225,32 @@ Ein Unterschied dort deutet auf gemeinsame Ursachen wie Baustellen oder Wetter h
 
 ```{python}
 knock = json.loads(Path("results/knock_on.json").read_text(encoding="utf-8"))
-rows = ["| Anderer Zug | Zugpaare | Mehr Zuwachs, wenn dieser unpünktlich ist (Min.) | 95-%-Intervall |",
-        "|:--|--:|--:|--:|"]
-for key, name in [("predecessor", "Vorgänger"), ("successor", "Nachfolger (Gegenprobe)")]:
-    k = knock[key]
-    rows.append(f"| {name} | {k['pairs']} | {num(k['difference'])} | "
-                f"{num(k['low'])} bis {num(k['high'])} |")
+rows = ["| Züge | Gemessen | Anderer Zug | Zugpaare | Unterschied (Min.) | 95-%-Intervall |",
+        "|:--|:--|:--|--:|--:|--:|"]
+for scope, scope_name in [("long_distance", "nur ICE, IC"),
+                          ("with_regional", "mit IRE, RE, RB")]:
+    for outcome, outcome_name in [("travel", "Fahrt"), ("wait", "Warten vor Abfahrt")]:
+        for key, name in [("predecessor", "Vorgänger"), ("successor", "Nachfolger")]:
+            k = knock[scope][outcome][key]
+            rows.append(f"| {scope_name} | {outcome_name} | {name} | {k['pairs']} | "
+                        f"{num(k['difference'])} | {num(k['low'])} bis {num(k['high'])} |")
 Markdown("\n".join(rows))
 ```
 
-**Ergebnis für Oktober 2026:** Fährt der Vorgänger unpünktlich ab, gewinnt der folgende
-Zug rund 0,36 Minuten mehr Verspätung hinzu. Die Gegenprobe zeigt aber schon rund 0,26
-Minuten. Der größte Teil lässt sich daher vermutlich durch gemeinsame Bedingungen
-erklären. Der Rest von etwa 0,1 Minuten ist klein, und die Intervalle überlappen stark.
-**Eine Übertragung von Zug zu Zug ist damit nicht klar nachgewiesen.**
+"Unterschied" ist der zusätzliche Verspätungszuwachs, wenn der andere Zug unpünktlich ist.
 
-Das heißt nicht, dass es sie nicht gibt: Erfasst sind nur ICE und IC, ohne Regional- und
-Güterzüge. Wartezeiten vor der Abfahrt, Anschlüsse und Gleisbelegung im Bahnhof sind
-nicht untersucht. Die Gegenprobe ist zudem nicht perfekt, weil ein langsamer Zug auch
-den nachfolgenden verspäten kann.
+**Ergebnis für Oktober 2026:** Wenn der Vorgänger unpünktlich ist, wächst die Verspätung
+des folgenden Zuges etwas stärker. Die Gegenprobe mit dem Nachfolger ist aber fast
+genauso groß. Im Fernverkehr bleibt ein Abstand von rund 0,1 Minuten, mit
+Regionalverkehr von höchstens rund 0,02 Minuten. Das gilt für die Fahrt und für das
+Warten vor der Abfahrt. **Eine Übertragung von Zug zu Zug ist damit nicht klar
+nachgewiesen.**
+
+Das heißt nicht, dass es sie nicht gibt. Nicht erfasst sind Güterzüge, S-Bahnen,
+Regionalzüge anderer Zugart-Kürzel, Anschlüsse und Züge, die nur den Bahnhof, aber nicht
+den nächsten Halt teilen. Die Gegenprobe ist nicht perfekt: Ein aufgehaltener Zug kann
+auch den nachfolgenden verspäten. Dadurch kann der Abstand unterschätzt werden. Ob sich
+Vorgänger und Nachfolger statistisch unterscheiden, wurde nicht direkt getestet.
 
 ## Grenzen
 
