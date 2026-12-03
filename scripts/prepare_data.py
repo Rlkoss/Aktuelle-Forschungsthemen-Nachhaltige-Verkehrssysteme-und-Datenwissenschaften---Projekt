@@ -65,7 +65,8 @@ def aggregate(seg):
         mean_travel=("travel", "mean")).reset_index()
     stations = seg.groupby("source").agg(
         departures=("gain", "count"), mean_gain_after=("gain", "mean"),
-        sd_gain=("gain", "std"), mean_travel_after=("travel", "mean")).reset_index()
+        sd_gain=("gain", "std"), mean_travel_after=("travel", "mean"),
+        mean_delay_here=("delay_source", "mean")).reset_index()
     return edges, stations.rename(columns={"source": "station"})
 
 
