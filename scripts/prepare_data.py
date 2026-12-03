@@ -116,12 +116,12 @@ if __name__ == "__main__":
     print("DELAY_IS_DEPARTURE", (st["delay_in_min"] == st["dep"])[dep_known].mean())
     # Kontrollausgabe im Build-Protokoll
     check = stations[stations["departures"] >= 100].copy()
+    G = nx.from_pandas_edgelist(edges, "source", "target", create_using=nx.DiGraph)
+    check["bc"] = check["station"].map(nx.betweenness_centrality(G))
     half = 1.96 * check["sd_gain"] / check["departures"] ** 0.5
     up = check[check["mean_gain_after"] - half > 0]
     down = check[check["mean_gain_after"] + half < 0]
     print("KLASSEN", len(check), len(up), len(down))
-    G = nx.from_pandas_edgelist(edges, "source", "target", create_using=nx.DiGraph)
-    check["bc"] = check["station"].map(nx.betweenness_centrality(G))
     for col in ["mean_gain_after", "mean_dwell"]:
         print("RHO", col, check["bc"].rank().corr(check[col].rank()))
     show = ["station", "departures", "mean_gain_after", "mean_travel_after", "mean_dwell", "bc"]
