@@ -15,7 +15,26 @@ jupyter: python3
 Wie breiten sich Verspätungen im deutschen Bahnnetz aus, und welche Bahnhöfe
 wirken als Verstärker oder als Puffer?
 
+## Begriffe
+
+| Begriff | Bedeutung |
+|:--|:--|
+| **Bahnhof (Knoten)** | Ein Punkt im Netz. |
+| **Verbindung (Kante)** | Zwei Bahnhöfe, die ein Zug direkt nacheinander anfährt, mit Richtung. |
+| **Abschnittsfahrt** | Eine Fahrt eines Zuges über eine Verbindung. |
+| **Mittlerer Zuwachs** | Abfahrtsverspätung am nächsten Halt (am Endhalt: Ankunft) minus Abfahrtsverspätung hier, gemittelt. Enthält also die Fahrt und den Aufenthalt am nächsten Halt. Plus: wächst, minus: wird abgebaut. |
+| **Aufenthaltszuwachs** | Abfahrtsverspätung minus Ankunftsverspätung im selben Bahnhof. |
+| **Fahrtzuwachs** | Ankunftsverspätung am nächsten Halt minus Abfahrtsverspätung hier. |
+| **Betweenness-Zentralität** | Anteil der kürzesten Wege (wenigste Verbindungen) zwischen anderen Bahnhöfen, die über diesen Bahnhof führen (0 bis 1). Zugzahl und Kilometer zählen nicht. |
+| **Verstärker** | Hier: Bahnhof, nach dem die Verspätung im Mittel klar wächst. |
+| **Puffer** | Hier: Bahnhof, nach dem die Verspätung im Mittel klar sinkt. |
+| **Unpünktlich** | Mindestens 6 Minuten Verspätung. |
+| **Rangkorrelation** | Zahl von -1 bis +1: Wie stark steigt eine Größe mit der anderen? 0 bedeutet kein gleichgerichteter Zusammenhang. |
+
+: {tbl-colwidths="[28,72]"}
+
 ```{python}
+import json
 from pathlib import Path
 import networkx as nx
 import pandas as pd
@@ -24,30 +43,139 @@ from IPython.display import Markdown
 
 edges = pd.read_csv("results/edges.csv")
 stations = pd.read_csv("results/stations.csv")
+summary = json.loads(Path("results/summary.json").read_text(encoding="utf-8"))
 month = Path("results/month.txt").read_text(encoding="utf-8")
 G = nx.from_pandas_edgelist(edges, "source", "target", create_using=nx.DiGraph)
 stations["betweenness"] = stations["station"].map(nx.betweenness_centrality(G))
+
+# Nur Bahnhöfe mit genügend Abfahrten; "klar" = 95-%-Intervall ohne die Null
+big = stations[stations["departures"] >= 100].copy()
+half = 1.96 * big["sd_gain"] / big["departures"] ** 0.5
+big["Einordnung"] = "nicht eindeutig"
+big.loc[big["mean_gain_after"] - half > 0, "Einordnung"] = "Verstärker"
+big.loc[big["mean_gain_after"] + half < 0, "Einordnung"] = "Puffer"
+
+def num(x, digits=2):
+    return f"{x:.{digits}f}".replace(".", ",")
+
+def pct(x):
+    return num(100 * x, 1) + " %"
+
+def table(df, column, label):
+    rows = [f"| Bahnhof | {label} (Min.) | Beobachtungen |", "|:--|--:|--:|"]
+    count = "dwell_n" if column == "mean_dwell" else "departures"
+    rows += [f"| {r['station']} | {num(r[column])} | {int(r[count])} |"
+             for _, r in df.iterrows()]
+    return Markdown("\n".join(rows))
+
 Markdown(f"Datenmonat: {month}, nur ICE und IC. Netz: {G.number_of_nodes()} "
          f"Bahnhöfe, {G.number_of_edges()} gerichtete Verbindungen.")
 ```
 
-## Zentralität und Verspätungszuwachs
+## Kurzantwort (vorläufig, Stand Oktober 2026)
 
-Positive Werte: Die Verspätung wächst im Schnitt auf dem Weg zum nächsten Halt.
+1. **Verspätungen sind entlang einer Fahrt sehr beständig.** Ein unpünktlicher Zug ist
+   in rund 89 % der Fälle auch beim nächsten Halt unpünktlich. Ein pünktlicher wird in
+   rund 16 % der Fälle bis dahin unpünktlich.
+2. **Zuwachs überwiegt den Abbau.** Von 199 ausreichend befahrenen Bahnhöfen sind nach
+   unserer Definition 127 Verstärker, 22 Puffer und 50 nicht eindeutig.
+3. **Kandidaten für Verstärker** unter den großen Knoten sind Dortmund Hbf (+5,9 Min.)
+   und Köln Hbf (+4,2 Min.). **Kandidaten für Puffer** sind zum Beispiel Berlin
+   Ostkreuz und München Ost (je rund -2,1 Min.).
+4. **Zentralität erklärt wenig.** Die Rangkorrelation mit dem Zuwachs ist schwach
+   (0,10), mit dem Aufenthaltszuwachs etwas höher (0,23).
+
+**Noch zu prüfen:** Einige Extremwerte sind verdächtig, etwa Oberhausen-Sterkrade
+(+16 Min. Zuwachs) und Hamburg-Altona (36 Min. Aufenthaltszuwachs). Mögliche Gründe sind
+Umleitungen, Baustellen oder Eigenheiten der Daten; das ist nicht untersucht. Bei
+Grenzbahnhöfen wie Emmerich und Kehl können außerdem Abläufe an der Grenze eine Rolle
+spielen.
+
+## Auswertung
+
+### Wie breiten sich Verspätungen entlang einer Fahrt aus?
 
 ```{python}
-px.scatter(stations[stations["departures"] >= 30], x="betweenness",
-           y="mean_gain_after", size="departures", hover_name="station",
-           labels={"betweenness": "Betweenness-Zentralität",
-                   "mean_gain_after": "Mittlerer Zuwachs (Minuten)"})
+s = summary
+Markdown(f"""
+- Ausgewertete Abschnittsfahrten: {s['segments']}
+- Bereits unpünktlich am Ausgangshalt: {pct(s['share_late'])}
+- War ein Zug unpünktlich, blieb er es bis zum nächsten Halt in {pct(s['stays_late'])} der Fälle.
+- War er pünktlich, wurde er bis zum nächsten Halt in {pct(s['becomes_late'])} der Fälle unpünktlich.
+- Korrelation der Verspätung zweier aufeinanderfolgender Halte: {num(s['correlation'])}
+- Zuwachs / unverändert / Abbau je Abschnitt: {pct(s['share_up'])} / {pct(s['share_same'])} / {pct(s['share_down'])}
+- Mittlere Änderung während der Fahrt: {num(s['mean_travel'])} Minuten, während des Aufenthalts: {num(s['mean_dwell'])} Minuten
+""")
+```
+
+### Welche Bahnhöfe verstärken, welche puffern?
+
+Berücksichtigt sind Bahnhöfe mit mindestens 100 Abfahrten.
+
+```{python}
+counts = big["Einordnung"].value_counts()
+Markdown(f"Von {len(big)} Bahnhöfen sind {counts.get('Verstärker', 0)} Verstärker, "
+         f"{counts.get('Puffer', 0)} Puffer und {counts.get('nicht eindeutig', 0)} nicht eindeutig.")
+```
+
+```{python}
+fig = px.scatter(
+    big, x="betweenness", y="mean_gain_after", size="departures",
+    color="Einordnung", symbol="Einordnung", hover_name="station",
+    color_discrete_map={"Verstärker": "#D55E00", "Puffer": "#0072B2",
+                        "nicht eindeutig": "#999999"},
+    labels={"betweenness": "Betweenness-Zentralität", "departures": "Abfahrten",
+            "mean_gain_after": "Mittlerer Zuwachs (Minuten)"})
+fig.add_hline(y=0, line_dash="dash", line_color="gray")
+fig.update_layout(legend=dict(orientation="h", y=1.12, title_text="Legende"))
+fig
+```
+
+Farbe und Form zeigen die Einordnung, die Punktgröße die Zahl der Abfahrten.
+
+::: {.panel-tabset}
+
+## Stärkster Zuwachs
+
+```{python}
+table(big[big["Einordnung"] == "Verstärker"].nlargest(10, "mean_gain_after"),
+      "mean_gain_after", "Mittlerer Zuwachs")
+```
+
+## Stärkster Abbau
+
+```{python}
+table(big[big["Einordnung"] == "Puffer"].nsmallest(10, "mean_gain_after"),
+      "mean_gain_after", "Mittlerer Zuwachs")
+```
+
+## Längster Zuwachs im Aufenthalt
+
+```{python}
+table(big[big["dwell_n"] >= 100].nlargest(10, "mean_dwell"),
+      "mean_dwell", "Aufenthaltszuwachs")
+```
+
+:::
+
+### Sind zentrale Bahnhöfe eher Verstärker?
+
+```{python}
+rho = big["betweenness"].rank().corr(big["mean_gain_after"].rank())
+rho_dwell = big["betweenness"].rank().corr(big["mean_dwell"].rank())
+Markdown(f"Rangkorrelation der Zentralität mit dem mittleren Zuwachs: **{num(rho)}**, "
+         f"mit dem Aufenthaltszuwachs: **{num(rho_dwell)}**.")
 ```
 
 ## Grenzen
 
-Dies ist eine erste beschreibende Auswertung. Sie belegt keine Ursachen.
+Dies ist eine erste beschreibende Auswertung eines einzigen Monats. Sie belegt keine
+Ursachen. Untersucht wird die Weitergabe innerhalb derselben Zugfahrt, nicht die
+Übertragung von einem Zug auf einen anderen. Das 95-%-Intervall behandelt Fahrten als
+unabhängig und ist deshalb eher zu eng.
 Halte mit ausgefallener Ankunft oder Abfahrt sind nicht berücksichtigt.
-Die Verspätung je Halt stammt aus der Spalte `delay_in_min`, deren genaue
-Berechnung der Datensatz nicht dokumentiert.
+Die Verspätung je Halt stammt aus der Spalte `delay_in_min`. Im Oktober 2026
+entspricht sie der Abfahrtsverspätung, sofern eine Abfahrtszeit vorliegt.
 
 Daten: Deutsche Bahn, CC BY 4.0, aufbereitet von
 [piebro/deutsche-bahn-data](https://github.com/piebro/deutsche-bahn-data).
