@@ -85,6 +85,10 @@ Markdown(f"Datenmonat: {month}, nur ICE und IC. Netz: {G.number_of_nodes()} "
 4. **Zentralität erklärt wenig.** Die Rangkorrelation mit dem Zuwachs ist schwach
    (0,10), mit dem Aufenthaltszuwachs etwas höher (0,23).
 
+5. **Anbindung hilft bei der Einteilung.** Knoten mit mindestens 8 Nachbarbahnhöfen sind
+   zu rund 85 % Verstärker und nie Puffer. Bei 1 bis 2 Nachbarn sind es rund 46 %
+   Verstärker und 28 % Puffer.
+
 **Noch zu prüfen:** Einige Extremwerte sind verdächtig, etwa Oberhausen-Sterkrade
 (+16 Min. Zuwachs) und Hamburg-Altona (36 Min. Aufenthaltszuwachs). Mögliche Gründe sind
 Umleitungen, Baustellen oder Eigenheiten der Daten; das ist nicht untersucht. Bei
@@ -166,6 +170,43 @@ rho_dwell = big["betweenness"].rank().corr(big["mean_dwell"].rank())
 Markdown(f"Rangkorrelation der Zentralität mit dem mittleren Zuwachs: **{num(rho)}**, "
          f"mit dem Aufenthaltszuwachs: **{num(rho_dwell)}**.")
 ```
+
+## Welche Bahnhofstypen verstärken oder puffern?
+
+Einteilung nach **Anbindung**, also der Zahl der Bahnhöfe, mit denen eine direkte
+ICE- oder IC-Verbindung besteht.
+
+```{python}
+neighbors = dict(nx.Graph(G).degree())
+big["Nachbarn"] = big["station"].map(neighbors)
+big["Typ"] = pd.cut(big["Nachbarn"], [0, 2, 7, 10000],
+                    labels=["Rand- oder Streckenbahnhof (1-2)",
+                            "Zwischenbahnhof (3-7)", "Knoten (8 und mehr)"])
+rows = ["| Typ (Nachbarbahnhöfe) | Bahnhöfe | Verstärker | Puffer | Median Zuwachs (Min.) |",
+        "|:--|--:|--:|--:|--:|"]
+for name, g in big.groupby("Typ", observed=True):
+    rows.append(f"| {name} | {len(g)} | {pct((g['Einordnung'] == 'Verstärker').mean())} | "
+                f"{pct((g['Einordnung'] == 'Puffer').mean())} | {num(g['mean_gain_after'].median())} |")
+Markdown("\n".join(rows))
+```
+
+Rangkorrelation einzelner Merkmale mit dem mittleren Zuwachs:
+
+```{python}
+features = {"Mittlere Verspätung am Bahnhof": big["mean_delay_here"],
+            "Zahl der Nachbarbahnhöfe": big["Nachbarn"],
+            "Zahl der Abfahrten": big["departures"],
+            "Betweenness-Zentralität": big["betweenness"]}
+rows = ["| Merkmal | Rangkorrelation |", "|:--|--:|"]
+rows += [f"| {k} | {num(v.rank().corr(big['mean_gain_after'].rank()))} |"
+         for k, v in features.items()]
+Markdown("\n".join(rows))
+```
+
+Gut angebundene Bahnhöfe sind häufiger Verstärker, Puffer finden sich eher bei wenig
+angebundenen. Die Zusammenhänge sind aber schwach bis mäßig. Anbindung, Zugzahl und
+Verspätung wurden nicht voneinander getrennt untersucht. Bei vielen Abfahrten wird ein
+Zuwachs zudem leichter als eindeutig eingestuft.
 
 ## Grenzen
 
