@@ -6,7 +6,6 @@ import json
 import sys
 from pathlib import Path
 
-import networkx as nx
 import pandas as pd
 
 COLUMNS = ["id", "station_name", "train_type", "train_line_station_num",
@@ -113,22 +112,4 @@ if __name__ == "__main__":
     Path("results/month.txt").write_text(month, encoding="utf-8")
     print("SUMMARY", json.dumps(summary))
     dep_known = st["dep"].notna()
-    print("DELAY_IS_DEPARTURE", (st["delay_in_min"] == st["dep"])[dep_known].mean())
-    # Kontrollausgabe im Build-Protokoll
-    check = stations[stations["departures"] >= 100].copy()
-    G = nx.from_pandas_edgelist(edges, "source", "target", create_using=nx.DiGraph)
-    check["bc"] = check["station"].map(nx.betweenness_centrality(G))
-    half = 1.96 * check["sd_gain"] / check["departures"] ** 0.5
-    up = check[check["mean_gain_after"] - half > 0]
-    down = check[check["mean_gain_after"] + half < 0]
-    print("KLASSEN", len(check), len(up), len(down))
-    for col in ["mean_gain_after", "mean_dwell"]:
-        print("RHO", col, check["bc"].rank().corr(check[col].rank()))
-    show = ["station", "departures", "mean_gain_after", "mean_travel_after", "mean_dwell", "bc"]
-    for name, part in [("ZUWACHS", up.nlargest(12, "mean_gain_after")),
-                       ("ABBAU", down.nsmallest(12, "mean_gain_after")),
-                       ("AUFENTHALT", check.nlargest(12, "mean_dwell")),
-                       ("ZENTRAL", check.nlargest(12, "bc"))]:
-        print(name)
-        print(part[show].round(3).to_string(index=False))
     print(f"{len(stations)} Bahnhöfe, {len(edges)} Verbindungen gespeichert.")

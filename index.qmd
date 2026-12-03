@@ -22,7 +22,7 @@ wirken als Verstärker oder als Puffer?
 | **Bahnhof (Knoten)** | Ein Punkt im Netz. |
 | **Verbindung (Kante)** | Zwei Bahnhöfe, die ein Zug direkt nacheinander anfährt, mit Richtung. |
 | **Abschnittsfahrt** | Eine Fahrt eines Zuges über eine Verbindung. |
-| **Mittlerer Zuwachs** | Verspätung am nächsten Halt minus Verspätung an diesem Bahnhof, gemittelt über alle Abfahrten. Plus: wächst, minus: wird abgebaut. |
+| **Mittlerer Zuwachs** | Abfahrtsverspätung am nächsten Halt (am Endhalt: Ankunft) minus Abfahrtsverspätung hier, gemittelt. Enthält also die Fahrt und den Aufenthalt am nächsten Halt. Plus: wächst, minus: wird abgebaut. |
 | **Aufenthaltszuwachs** | Abfahrtsverspätung minus Ankunftsverspätung im selben Bahnhof. |
 | **Fahrtzuwachs** | Ankunftsverspätung am nächsten Halt minus Abfahrtsverspätung hier. |
 | **Betweenness-Zentralität** | Anteil der kürzesten Wege (wenigste Verbindungen) zwischen anderen Bahnhöfen, die über diesen Bahnhof führen (0 bis 1). Zugzahl und Kilometer zählen nicht. |
@@ -71,6 +71,25 @@ def table(df, column, label):
 Markdown(f"Datenmonat: {month}, nur ICE und IC. Netz: {G.number_of_nodes()} "
          f"Bahnhöfe, {G.number_of_edges()} gerichtete Verbindungen.")
 ```
+
+## Kurzantwort (vorläufig, Stand Oktober 2026)
+
+1. **Verspätungen sind entlang einer Fahrt sehr beständig.** Ein unpünktlicher Zug ist
+   in rund 89 % der Fälle auch beim nächsten Halt unpünktlich. Ein pünktlicher wird in
+   rund 16 % der Fälle bis dahin unpünktlich.
+2. **Zuwachs überwiegt den Abbau.** Von 199 ausreichend befahrenen Bahnhöfen sind nach
+   unserer Definition 127 Verstärker, 22 Puffer und 50 nicht eindeutig.
+3. **Kandidaten für Verstärker** unter den großen Knoten sind Dortmund Hbf (+5,9 Min.)
+   und Köln Hbf (+4,2 Min.). **Kandidaten für Puffer** sind zum Beispiel Berlin
+   Ostkreuz und München Ost (je rund -2,1 Min.).
+4. **Zentralität erklärt wenig.** Die Rangkorrelation mit dem Zuwachs ist schwach
+   (0,10), mit dem Aufenthaltszuwachs etwas höher (0,23).
+
+**Noch zu prüfen:** Einige Extremwerte sind verdächtig, etwa Oberhausen-Sterkrade
+(+16 Min. Zuwachs) und Hamburg-Altona (36 Min. Aufenthaltszuwachs). Mögliche Gründe sind
+Umleitungen, Baustellen oder Eigenheiten der Daten; das ist nicht untersucht. Bei
+Grenzbahnhöfen wie Emmerich und Kehl können außerdem Abläufe an der Grenze eine Rolle
+spielen.
 
 ## Auswertung
 
@@ -155,8 +174,8 @@ Ursachen. Untersucht wird die Weitergabe innerhalb derselben Zugfahrt, nicht die
 Übertragung von einem Zug auf einen anderen. Das 95-%-Intervall behandelt Fahrten als
 unabhängig und ist deshalb eher zu eng.
 Halte mit ausgefallener Ankunft oder Abfahrt sind nicht berücksichtigt.
-Die Verspätung je Halt stammt aus der Spalte `delay_in_min`, deren genaue
-Berechnung der Datensatz nicht dokumentiert.
+Die Verspätung je Halt stammt aus der Spalte `delay_in_min`. Im Oktober 2026
+entspricht sie der Abfahrtsverspätung, sofern eine Abfahrtszeit vorliegt.
 
 Daten: Deutsche Bahn, CC BY 4.0, aufbereitet von
 [piebro/deutsche-bahn-data](https://github.com/piebro/deutsche-bahn-data).
