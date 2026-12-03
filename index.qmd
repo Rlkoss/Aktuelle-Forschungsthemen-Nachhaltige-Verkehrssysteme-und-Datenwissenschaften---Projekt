@@ -89,6 +89,9 @@ Markdown(f"Datenmonat: {month}, nur ICE und IC. Netz: {G.number_of_nodes()} "
    zu rund 85 % Verstärker und nie Puffer. Bei 1 bis 2 Nachbarn sind es rund 46 %
    Verstärker und 28 % Puffer.
 
+6. **Zug-zu-Zug-Übertragung ist nicht klar nachgewiesen.** Der Zusammenhang mit dem
+   Vorgänger ist klein und ähnlich groß wie in der Gegenprobe mit dem Nachfolger.
+
 **Noch zu prüfen:** Einige Extremwerte sind verdächtig, etwa Oberhausen-Sterkrade
 (+16 Min. Zuwachs) und Hamburg-Altona (36 Min. Aufenthaltszuwachs). Mögliche Gründe sind
 Umleitungen, Baustellen oder Eigenheiten der Daten; das ist nicht untersucht. Bei
@@ -208,11 +211,43 @@ angebundenen. Die Zusammenhänge sind aber schwach bis mäßig. Anbindung, Zugza
 Verspätung wurden nicht voneinander getrennt untersucht. Bei vielen Abfahrten wird ein
 Zuwachs zudem leichter als eindeutig eingestuft.
 
+## Wirkt sich eine Verspätung auf andere Züge aus?
+
+Verglichen werden Züge auf demselben Abschnitt mit 2 bis 15 Minuten geplantem Abstand.
+Gemessen wird, wie viel Verspätung ein Zug **während der Fahrt** hinzugewinnt, je nachdem,
+ob der andere Zug dort unpünktlich abfuhr (ab 6 Minuten) oder nicht. Verglichen wird nur
+bei gleichem Abschnitt, gleicher Tagesstunde und gleichem eigenen Verspätungsstatus.
+
+Als **Gegenprobe** dient der *nachfolgende* Zug. Er kann den früheren kaum aufhalten.
+Ein Unterschied dort deutet auf gemeinsame Ursachen wie Baustellen oder Wetter hin.
+
+```{python}
+knock = json.loads(Path("results/knock_on.json").read_text(encoding="utf-8"))
+rows = ["| Anderer Zug | Zugpaare | Mehr Zuwachs, wenn dieser unpünktlich ist (Min.) | 95-%-Intervall |",
+        "|:--|--:|--:|--:|"]
+for key, name in [("predecessor", "Vorgänger"), ("successor", "Nachfolger (Gegenprobe)")]:
+    k = knock[key]
+    rows.append(f"| {name} | {k['pairs']} | {num(k['difference'])} | "
+                f"{num(k['low'])} bis {num(k['high'])} |")
+Markdown("\n".join(rows))
+```
+
+**Ergebnis für Oktober 2026:** Fährt der Vorgänger unpünktlich ab, gewinnt der folgende
+Zug rund 0,36 Minuten mehr Verspätung hinzu. Die Gegenprobe zeigt aber schon rund 0,26
+Minuten. Der größte Teil lässt sich daher vermutlich durch gemeinsame Bedingungen
+erklären. Der Rest von etwa 0,1 Minuten ist klein, und die Intervalle überlappen stark.
+**Eine Übertragung von Zug zu Zug ist damit nicht klar nachgewiesen.**
+
+Das heißt nicht, dass es sie nicht gibt: Erfasst sind nur ICE und IC, ohne Regional- und
+Güterzüge. Wartezeiten vor der Abfahrt, Anschlüsse und Gleisbelegung im Bahnhof sind
+nicht untersucht. Die Gegenprobe ist zudem nicht perfekt, weil ein langsamer Zug auch
+den nachfolgenden verspäten kann.
+
 ## Grenzen
 
 Dies ist eine erste beschreibende Auswertung eines einzigen Monats. Sie belegt keine
-Ursachen. Untersucht wird die Weitergabe innerhalb derselben Zugfahrt, nicht die
-Übertragung von einem Zug auf einen anderen. Das 95-%-Intervall behandelt Fahrten als
+Ursachen. Die Bahnhofswerte beschreiben die Weitergabe innerhalb derselben Zugfahrt. Die
+Übertragung zwischen Zügen ist nur mit dem einfachen Vergleich oben untersucht. Das 95-%-Intervall behandelt Fahrten als
 unabhängig und ist deshalb eher zu eng.
 Halte mit ausgefallener Ankunft oder Abfahrt sind nicht berücksichtigt.
 Die Verspätung je Halt stammt aus der Spalte `delay_in_min`. Im Oktober 2026
