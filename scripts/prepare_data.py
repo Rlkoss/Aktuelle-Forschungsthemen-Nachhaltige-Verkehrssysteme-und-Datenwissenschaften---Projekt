@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 COLUMNS = ["id", "station_name", "train_type", "train_line_station_num",
-           "delay_in_min", "is_canceled"]
+           "delay_in_min", "arrival_is_canceled", "departure_is_canceled"]
 
 
 def load(month):
@@ -22,7 +22,9 @@ def load(month):
 
 def segments(df):
     """Paare direkt aufeinanderfolgender Halte derselben Fahrt."""
-    df = df[~df["is_canceled"].astype(bool)].dropna(subset=["delay_in_min"]).copy()
+    # Halte mit ausgefallener Ankunft oder Abfahrt werden ausgeschlossen
+    canceled = df[["arrival_is_canceled", "departure_is_canceled"]].eq(True).any(axis=1)
+    df = df[~canceled].dropna(subset=["delay_in_min"]).copy()
     # id = <Fahrt>-<Startzeit>-<Haltnummer>; ohne Haltnummer = eine konkrete Fahrt
     df["ride"] = df["id"].str.rsplit("-", n=1).str[0]
     df = df.drop_duplicates(["ride", "train_line_station_num"])
@@ -45,7 +47,11 @@ def aggregate(seg):
 
 if __name__ == "__main__":
     month = sys.argv[1]
-    edges, stations = aggregate(segments(load(month)))
+    seg = segments(load(month))
+    if seg.empty:
+        sys.exit("Keine aufeinanderfolgenden Halte gefunden: Datenformat prüfen.")
+    print(f"{len(seg)} Abschnittsfahrten ausgewertet.")
+    edges, stations = aggregate(seg)
     Path("results").mkdir(exist_ok=True)
     edges.to_csv("results/edges.csv", index=False)
     stations.to_csv("results/stations.csv", index=False)

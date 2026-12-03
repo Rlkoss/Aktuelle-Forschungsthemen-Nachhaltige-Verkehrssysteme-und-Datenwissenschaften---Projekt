@@ -45,7 +45,9 @@ px.scatter(stations[stations["departures"] >= 30], x="betweenness",
 ## Grenzen
 
 Dies ist eine erste beschreibende Auswertung. Sie belegt keine Ursachen.
-Ausgefallene Halte sind nicht berücksichtigt.
+Halte mit ausgefallener Ankunft oder Abfahrt sind nicht berücksichtigt.
+Die Verspätung je Halt stammt aus der Spalte `delay_in_min`, deren genaue
+Berechnung der Datensatz nicht dokumentiert.
 
 Daten: Deutsche Bahn, CC BY 4.0, aufbereitet von
 [piebro/deutsche-bahn-data](https://github.com/piebro/deutsche-bahn-data).
