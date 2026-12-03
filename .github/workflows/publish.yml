@@ -17,6 +17,7 @@ jobs:
       - run: pip install -r requirements.txt
       - uses: quarto-dev/quarto-actions/setup@v2
       - run: python scripts/prepare_data.py "$DATA_MONTH"
+      - run: python scripts/analyze_types.py "$DATA_MONTH"
       - run: quarto render
       - uses: actions/upload-pages-artifact@v3
         with:
