@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Projekt: Rohdaten und erzeugte Dateien
+/data/
+/results/
+/_site/
+/.quarto/

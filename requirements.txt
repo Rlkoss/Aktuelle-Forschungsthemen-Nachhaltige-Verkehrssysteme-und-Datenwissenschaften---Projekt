@@ -1,0 +1,7 @@
+pandas
+pyarrow
+networkx
+scipy
+plotly
+huggingface_hub
+jupyter
